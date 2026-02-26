@@ -1,0 +1,26 @@
+{
+  "name": "@johntalton/http-static",
+  "type": "module",
+  "version": "1.0.0",
+  "license": "MIT",
+  "bin":{
+    "http-static": "./bin/http-static"
+  },
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "src/*.js"
+  ],
+  "repository": {
+    "url": "https://github.com/johntalton/http-static"
+  },
+  "scripts": {
+    "start": "node --permission --allow-fs-read=public/* --no-warnings --allow-net  --allow-fs-read=package.json --allow-fs-read=./certificates/* --allow-fs-read=node_modules/* --allow-fs-read=./src --allow-fs-read=.env  --allow-fs-write=../public/*  --env-file=.env ./src/index.js",
+    "mkcert": "openssl req -x509 -newkey rsa:2048 -nodes -sha256 -subj '/CN=static.next.local' -keyout ./certificates/static.next.local-privkey.pem -out ./certificates/static.next.local-cert.pem"
+  },
+  "dependencies": {
+    "@johntalton/http-core": "^1.0.0",
+    "@johntalton/http-util": "^5.0.0"
+  }
+}

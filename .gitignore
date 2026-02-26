@@ -1,0 +1,7 @@
+node_modules/
+certificates/*
+public/
+
+.DS_Store
+package-lock.json
+.*
