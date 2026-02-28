@@ -20,7 +20,7 @@
     "mkcert": "openssl req -x509 -newkey rsa:2048 -nodes -sha256 -subj '/CN=static.next.local' -keyout ./certificates/static.next.local-privkey.pem -out ./certificates/static.next.local-cert.pem"
   },
   "dependencies": {
-    "@johntalton/http-core": "^1.0.0",
-    "@johntalton/http-util": "^5.0.0"
+    "@johntalton/http-core": "^1.0.2",
+    "@johntalton/http-util": "^5.0.1"
   }
 }
