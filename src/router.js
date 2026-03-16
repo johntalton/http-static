@@ -1,9 +1,12 @@
-import fs from 'node:fs/promises'
 import { createReadStream } from 'node:fs'
-import { Readable} from 'node:stream'
+import fs from 'node:fs/promises'
 import path from 'node:path'
-import { MIME_TYPE_OCTET_STREAM, Range } from '@johntalton/http-util/headers'
+import { Readable} from 'node:stream'
+
+import { Challenge, MIME_TYPE_OCTET_STREAM, Range } from '@johntalton/http-util/headers'
 import { RANGE_UNITS_BYTES } from '@johntalton/http-util/response'
+
+import { RateLimiter } from './limit.js'
 
 /** @import { Router, NonEmptyArray } from '@johntalton/http-core' */
 
@@ -36,6 +39,15 @@ const CONTENT_TYPE_MAP = new Map([
 	[ '.zip', 'application/zip' ]
 ])
 
+const STORAGE = new Map()
+const POLICY = {
+	name: 'ip/rps',
+	quota: 10,
+	size: 20,
+	quotaUnits: 'requests',
+	windowSeconds: 10
+}
+
 /**
  * @template T
  * @param {Array<T>} ary
@@ -45,11 +57,78 @@ export function isNonEmptyArray(ary) {
 	return ary.length >= 1
 }
 
+
+/** @type {Router} */
+async function routeForm(state) {
+	if(state.type !== 'request') { return state }
+
+	console.log('content type header', state.headers['content-type'])
+	console.log('content type', state.body.contentType)
+	console.log('submitted form')
+	const data = await state.body.formData()
+	// for(const [ key, value ] of data) {
+	// 	const content = data.get(key)
+	// 	console.log('fd data', key, content)
+	// }
+
+	const referer = state.headers['referer'] ?? ''
+
+	return { ...state, type: 'see-other', location: new URL(referer) }
+}
+
+/** @type {Router} */
+async function routeResults(state) {
+	if(state.type !== 'request') { return state }
+
+	return { ...state, type: '404', message: 'not found' }
+}
+
+/** @type {Router} */
+async function routeSecure(state) {
+	if(state.type !== 'request') { return state }
+
+	const token = state.headers['authorization']
+
+	if(token) {
+		const BASIC = 'Basic'
+		const BEARER = 'Bearer'
+
+		if(token.startsWith(BASIC)) {
+			// Basic dGVzdDoxMjM=
+			// @ts-expect-error
+			const buffer = Uint8Array.fromBase64(token.split(' ')[1])
+			const decoder = new TextDecoder('utf8', { fatal: false, ignoreBOM: true })
+			const result = decoder.decode(buffer)
+			const [ user, pass ] = result.split(':')
+
+			if(user === 'admin' && pass === '123') {
+				return { ...state, type: 'forbidden' }
+			}
+		}
+		else if(token.startsWith(BEARER)) {
+
+		}
+	}
+
+	return { ...state, type: 'unauthorized', challenge: [ Challenge.basic('Access'), Challenge.bearer('realM', 'read write') ] }
+}
+
 /** @type {Router} */
 export async function router(state) {
 	if(state.type !== 'request') { return state }
 
 	console.log(`[${state.streamId}] ${state.method} ${state.url.pathname}`)
+	console.log('origin', state.meta.origin)
+
+	const limit = RateLimiter.test(STORAGE, `key:${state.client.ip}`, POLICY)
+	if(limit.limit) {
+		//
+		return { ...state, type: 'too-many-requests', limit, policies: [ POLICY ] }
+	}
+
+	if(state.url.pathname === '/form') { return routeForm(state) }
+	if(state.url.pathname === '/results') { return routeResults(state) }
+	if(state.url.pathname === '/secure') { return routeSecure(state) }
 
 	const filepath = state.url.pathname
 		.replace(/^\/+|\/+$/g, '')
